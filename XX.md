@@ -38,14 +38,15 @@ extension:
 
 | Tag                | Format                                                      | Description |
 | ------------------ | ----------------------------------------------------------- | ----------- |
-| `instantBook`      | `["instantBook", "true"\|"false"]`                          | Whether the buyer can commit to the listed price without seller approval. Default `false`. |
+| `autoAccept`      | `["autoAccept", "true"\|"false"]`                          | Whether the buyer can commit to the listed price without seller approval. Default `false`. |
 | `negotiable`       | `["negotiable", "true"\|"false"]`                           | Whether the seller accepts negotiated terms or prices. Default `false`. |
 | `rentOrBuy`       | `["rentOrBuy", "rent"\|"buy"]`                             | Whether the listing is offered for recurring rental/reservation or one-time purchase. SHOULD be derived from the `price` tag: if any price includes a frequency, use `rent`; otherwise use `buy`. |
+| `minDuration`      | `["minDuration", "<ISO-8601-duration>"]`                    | Minimum rentable duration for listings whose `price` has a frequency. Examples: `P1D`, `P2W`, `P1M`, `P1Y`. Default is one unit of the relevant recurring price frequency. |
 | `quantity`         | `["quantity", "<integer>"]`                                 | Number of independently purchasable, reservable, or bookable units. Default `1`. |
 | `securityDeposit`  | `["securityDeposit", "<amount>", "<denom>", "<decimals>"]`  | Optional deposit the buyer must lock alongside payment. |
 | `minPaymentAmount` | `["minPaymentAmount", "<amount>", "<denom>", "<decimals>"]` | Minimum payment amount the seller will accept. |
 | `maxDisputePeriod` | `["maxDisputePeriod", "<seconds>"]`                         | Maximum time an escrow dispute may remain open before unilateral claim. |
-| `cancellationPolicy` | `["cancellationPolicy", "<seconds-before-start>", "<refund-fraction>"]` | Refund terms based on how far in advance the buyer cancels. Repeatable. |
+| `cancellationPolicy` | `["cancellationPolicy", "refundFraction", "<fraction>", "secondsBeforeStart", "<seconds>", "secondsAfterOrder", "<seconds>"]` | Refund terms based on how far before the order start or after order creation the buyer cancels. Repeatable. |
 
 Boolean values MUST be either `"true"` or `"false"`.
 
@@ -53,9 +54,24 @@ Boolean values MUST be either `"true"` or `"false"`.
 Clients SHOULD treat `price` frequency as authoritative when deriving or
 validating it.
 
-`<refund-fraction>` is a decimal fraction from `0.0` to `1.0` of the total cost
-refunded, for example `"0.5"` for 50%. Clients SHOULD sort cancellation policies
-by advance notice period before displaying them.
+`minDuration` SHOULD only be used when at least one `price` tag has a recurring
+frequency. Its value MUST be an ISO 8601 duration. Clients SHOULD interpret
+calendar durations such as `P1M` and `P1Y` relative to the requested booking
+start date.
+
+Cancellation policy tags are field-labeled. Each tag MUST include
+`"refundFraction"` with a decimal fraction from `0.0` to `1.0` of the total cost
+refunded, for example `"0.5"` for 50%. Each tag MUST also include at least one
+of `"secondsBeforeStart"` or `"secondsAfterOrder"`:
+
+- `"secondsBeforeStart"` is the number of seconds before the order start time by
+  which the buyer must cancel for the refund rule to apply.
+- `"secondsAfterOrder"` is the number of seconds after order creation during
+  which the buyer may cancel for the refund rule to apply.
+
+If both fields are present, the refund rule applies when either condition is
+met. Clients SHOULD sort cancellation policies by the most relevant time window
+before displaying them.
 
 ## Promoted Tags
 
@@ -85,7 +101,7 @@ The following compact promoted tags are reserved by this extension:
 
 | Tag | Source field      | Description |
 | --- | ----------------- | ----------- |
-| `I` | `instantBook`     | Same value as `instantBook`. |
+| `I` | `autoAccept`     | Same value as `autoAccept`. |
 | `M` | `rentOrBuy`      | Same value as `rentOrBuy`; `rent` or `buy`. |
 | `N` | `negotiable`      | Same value as `negotiable`. |
 
@@ -97,7 +113,7 @@ For example, an accommodation profile could define `T` as accommodation type and
 
 ```json
 ["t", "accommodation"]
-["instantBook", "true"]
+["autoAccept", "true"]
 ["I", "true"]
 ["rentOrBuy", "rent"]
 ["M", "rent"]
@@ -137,14 +153,15 @@ location index.
     ["t", "accommodation"],
     ["price", "0.00050000", "BTC", "day"],
     ["quantity", "1"],
-    ["instantBook", "true"],
+    ["minDuration", "P2D"],
+    ["autoAccept", "true"],
     ["I", "true"],
     ["rentOrBuy", "rent"],
     ["M", "rent"],
     ["negotiable", "false"],
     ["N", "false"],
-    ["cancellationPolicy", "172800", "1.0"],
-    ["cancellationPolicy", "86400", "0.5"],
+    ["cancellationPolicy", "refundFraction", "1.0", "secondsBeforeStart", "172800", "secondsAfterOrder", "3600"],
+    ["cancellationPolicy", "refundFraction", "0.5", "secondsBeforeStart", "86400"],
     ["T", "villa"],
     ["c", "6"]
   ],
